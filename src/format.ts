@@ -18,7 +18,7 @@ function fmtDuration(ms: number): string {
   return `${m}m`;
 }
 
-function fmtTime(epochMs: number): string {
+export function fmtTime(epochMs: number): string {
   const date = new Date(epochMs);
   const timeZone = "America/Los_Angeles";
   const pacific = date.toLocaleString("sv-SE", { timeZone, hour12: false });
@@ -107,19 +107,19 @@ function renderCell(
   const value = col.get(m);
   if (!value) return "";
   const { remaining, endTime } = value;
-  const { bar, pct, dur } = cellBody(remaining, endTime, now, barWidth, pctWidth);
-  return `${bar} ${pct} ${padVisibleStart(dur, durWidth)}`;
+  const { meter, dur } = cellBody(remaining, endTime, now, barWidth, pctWidth);
+  return `${meter} ${padVisibleStart(dur, durWidth)}`;
 }
 
 /** 单元格三件套（bar / pct / dur），给 wide 和 compact 两种布局共享。 */
 function cellBody(remaining: number, endTime: number, now: number, barWidth: number, pctWidth = 3) {
-  const used = 100 - remaining;
+  return { meter: usageMeter(remaining, barWidth, pctWidth), dur: cyan(fmtDuration(endTime - now)) };
+}
+
+export function usageMeter(remaining: number, barWidth = 10, pctWidth = 4): string {
   const color = colorFor(remaining);
-  return {
-    bar: color(bar(remaining, barWidth)),
-    pct: color(`${used.toFixed(0)}%`.padStart(pctWidth)),
-    dur: cyan(fmtDuration(endTime - now)),
-  };
+  const pct = `${(100 - remaining).toFixed(0)}%`.padStart(pctWidth);
+  return `${color(bar(remaining, barWidth))} ${color(pct)}`;
 }
 
 /** 去掉 ANSI 转义码以计算显示宽度 */
@@ -210,8 +210,8 @@ function renderReportCompact(
       const value = cols[i]?.get(m);
       if (!value) continue;
       const { remaining, endTime } = value;
-      const { bar, pct, dur } = cellBody(remaining, endTime, now, 8, pctWidth);
-      lines.push(`  ${modelLabels[i]!.padEnd(3)} ${bar} ${pct}  ${dur}`);
+      const { meter, dur } = cellBody(remaining, endTime, now, 8, pctWidth);
+      lines.push(`  ${modelLabels[i]!.padEnd(3)} ${meter}  ${dur}`);
     }
     if (m.balance) lines.push(`  bal ${money(m.balance.amount, m.balance.currency)}`);
     const extra = findExtra(extras, m.model_name);

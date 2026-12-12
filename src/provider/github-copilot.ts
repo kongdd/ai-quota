@@ -1,6 +1,6 @@
 import { readPiAuthEntry } from "../auth.js";
 import { fetchQuota } from "../platform.js";
-import type { QuotaResponse } from "./minimax.js";
+import type { ModelRemain, QuotaResponse } from "./minimax.js";
 
 export class CopilotError extends Error {
   constructor(message: string, public retryable = false, public status?: number) {
@@ -9,7 +9,8 @@ export class CopilotError extends Error {
   }
 }
 
-interface RawUsage {
+export interface CopilotUsage {
+  login?: string;
   quota_reset_date?: string;
   quota_reset_date_utc?: string;
   quota_snapshots?: {
@@ -18,6 +19,26 @@ interface RawUsage {
       unlimited?: boolean;
       has_quota?: boolean;
     };
+  };
+}
+
+export function parseCopilotUsage(data: CopilotUsage | null): ModelRemain {
+  const quota = data?.quota_snapshots?.premium_interactions;
+  if (quota?.unlimited) throw new CopilotError("GitHub Copilot premium quota is unlimited; no usage percentage available");
+  const percent = quota?.percent_remaining;
+  const endTime = Date.parse(data?.quota_reset_date_utc ?? data?.quota_reset_date ?? "");
+  if (!quota || quota.has_quota === false || typeof percent !== "number" || !Number.isFinite(percent) || !Number.isFinite(endTime)) {
+    throw new CopilotError("Invalid GitHub Copilot usage payload: monthly quota or reset date missing");
+  }
+  // 首列显示月度 included credits / premium requests；JSON 中映射为 monthly。
+  return {
+    model_name: "github-copilot",
+    interval: {
+      remaining_percent: Math.max(0, Math.min(100, percent)),
+      remains_time: Math.max(0, endTime - Date.now()),
+      end_time: endTime,
+      status: percent <= 0 ? 3 : 1,
+    },
   };
 }
 
@@ -68,27 +89,9 @@ export async function queryQuota(
       throw new CopilotError(`GitHub Copilot usage returned HTTP ${resp.status}`, resp.status === 429 || resp.status >= 500, resp.status);
     }
 
-    const data = await resp.json() as RawUsage | null;
-    const quota = data?.quota_snapshots?.premium_interactions;
-    if (quota?.unlimited) throw new CopilotError("GitHub Copilot premium quota is unlimited; no usage percentage available");
-    const remaining = quota?.percent_remaining;
-    const endTime = Date.parse(data?.quota_reset_date_utc ?? data?.quota_reset_date ?? "");
-    if (quota?.has_quota === false || typeof remaining !== "number" || !Number.isFinite(remaining) || !Number.isFinite(endTime)) {
-      throw new CopilotError("Invalid GitHub Copilot usage payload: monthly quota or reset date missing");
-    }
-
-    // 首列显示月度 included credits / premium requests；JSON 中映射为 monthly。
     return {
       base_resp: { status_code: 0, status_msg: "ok" },
-      model_remains: [{
-        model_name: "github-copilot",
-        interval: {
-          remaining_percent: Math.max(0, Math.min(100, remaining)),
-          remains_time: Math.max(0, endTime - Date.now()),
-          end_time: endTime,
-          status: remaining <= 0 ? 3 : 1,
-        },
-      }],
+      model_remains: [parseCopilotUsage(await resp.json() as CopilotUsage | null)],
     };
   } catch (e) {
     if (e instanceof CopilotError) throw e;

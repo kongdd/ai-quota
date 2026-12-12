@@ -47,6 +47,25 @@ ai-quota use --reset-card -y          # same command, skip confirmation
 ai-quota budget -p deepseek-api -w 10 -m 70
 ```
 
+## gh-quota (GitHub Copilot + Actions)
+
+```bash
+gh auth login                            # 已登录可跳过
+gh auth refresh -h github.com -s user    # 读取个人账单所需的权限
+gh-quota                                 # 先显示个人 Copilot，再显示各账号的 Actions
+gh-quota -p kongdd,CUG-hydro             # 仅查指定账号或组织
+gh-quota -p CUG-hydro                    # 仅查组织 Actions，不请求个人 Copilot
+gh-quota -i 5m --compact                 # 每 5 分钟刷新，窄屏布局
+ai-quota actions                         # 等价于 gh-quota
+```
+
+Copilot 和 Actions 使用当前 `gh` 账号并行查询，不依赖 Pi 授权。每次实时读取额度和账单，仅将账号、组织列表、套餐及仓库可见性缓存 5 分钟。进度条和百分比表示已用比例。
+
+- **Copilot**：与 `ai-quota -p github-copilot` 一致，显示月度已用比例和重置倒计时。
+- **Actions**：按个人、Team、其他组织的顺序显示标准 Linux 分钟数（预计剩余 / 总额）。无账单权限的账号单独提示，不影响其他账号。获取账号或组织列表时遇到网络错误，保留已查到的 Copilot 结果，`--watch` 自动重试。
+
+[GitHub 套餐](https://docs.github.com/en/billing/reference/product-usage-included)每月包含 Free $12、Pro / Team $18。按 UTC 自然月和仓库当前可见性估算，排除公共仓库的标准运行器，计入共享额度的云沙箱计算和内存，不含存储。账单延迟、仓库可见性变更或计费周期差异可能影响估算。企业共享额度不按组织拆分。
+
 ## ee-quota (Earth Engine quota)
 
 1. 完成 Earth Engine 授权并设置项目：
