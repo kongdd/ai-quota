@@ -215,9 +215,9 @@ function localTime(iso?: string): string {
 function renderResetCredits(data: CodexResetCredits): string {
   const cards = availableResetCards(data.credits);
   const lines = [`codex reset cards: ${data.availableCount} available`];
-  if (cards.length) lines.push("GRANTED (LOCAL)      EXPIRES (LOCAL)      TITLE");
+  if (cards.length) lines.push("GRANTED (LOCAL)      EXPIRES (LOCAL)");
   for (const card of cards) {
-    lines.push(`${localTime(card.grantedAt).padEnd(20)} ${localTime(card.expiresAt).padEnd(20)} ${card.title ?? "-"}`);
+    lines.push(`${localTime(card.grantedAt).padEnd(20)} ${localTime(card.expiresAt)}`);
   }
   return lines.join("\n");
 }
@@ -226,7 +226,7 @@ function renderResetCredits(data: CodexResetCredits): string {
 function formatCodexResetCards(credits: CodexResetCredit[], availableCount: number): string {
   const cards = availableResetCards(credits);
   const head = `reset: ${availableCount} available`;
-  const rows = cards.map((c) => `${localTime(c.grantedAt)} → ${localTime(c.expiresAt)}  ${c.title ?? "-"}`);
+  const rows = cards.map((c) => `${localTime(c.grantedAt)} → ${localTime(c.expiresAt)}`);
   return [head, ...rows].join("\n");
 }
 
