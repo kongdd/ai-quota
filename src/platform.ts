@@ -1,4 +1,7 @@
+import type { Provider, QuotaModelSnapshot } from "./query.js";
+
 export interface PlatformRuntime {
+  saveHistory?(provider: Provider, timestamp: number, models: QuotaModelSnapshot[]): void;
   env: Record<string, string | undefined>;
   platform: string;
   home: string;
@@ -49,6 +52,7 @@ export const copyFileSync = (source: string, destination: string) => runtime.cop
 export const join = (...parts: string[]) => runtime.join(...parts);
 export const dirname = (path: string) => runtime.dirname(path);
 export const homedir = () => runtime.home;
+export const historyWriter = () => runtime.saveHistory;
 export const platform = () => runtime.platform;
 export const randomUUID = () => runtime.randomUUID();
 

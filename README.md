@@ -43,8 +43,23 @@ ai-quota query reset-card -p codex    # show Codex reset cards
 ai-quota --reset-card use             # use the earliest-expiring card (confirm with yes or y)
 ai-quota use --reset-card -y          # same command, skip confirmation
 
+ai-quota budget                       # show effective DeepSeek API caps
 # 1week 10￥ / 1mon 70￥
 ai-quota budget -p deepseek-api -w 10 -m 70
+```
+
+### 查询历史
+
+Node CLI 和本地服务将每次成功且非空的额度查询异步追加到 `~/.config/ai-quota/history.sqlite`（遵循 `XDG_CONFIG_HOME`）。每个 provider 每次查询一行，余额或剩余额度为零也记录。查看预算、查询失败或无数据时不写入。并发写入最多等待 60 秒，不阻塞查询；写入失败记入 `history.sqlite.log`。
+
+按模型提取每日、每周等窗口的剩余百分比（`queried_at` 为 Unix 毫秒）：
+
+```sql
+SELECT h.queried_at, m.value ->> 'name' AS model, w.key AS period,
+       w.value ->> 'remainingPercent' AS remaining_pct
+FROM quota_history AS h, json_each(h.models) AS m, json_each(m.value, '$.windows') AS w
+WHERE h.provider = 'deepseek-api'
+ORDER BY h.queried_at, h.id;
 ```
 
 ## gh-quota (GitHub Copilot + Actions)

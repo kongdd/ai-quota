@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import "./node-platform.js";
+import { recordQuota } from "./query.js";
 import process from "node:process";
 import { parseArgs } from "node:util";
 import { computeDeepseekUsage, DeepSeekUsageError, defaultStatePath, type DeepseekComputeResult } from "./provider/deepseek.js";
@@ -115,6 +116,7 @@ async function snapshot(values: Record<string, unknown>): Promise<DeepseekComput
     configPath: (values.config as string | undefined) ?? defaultStatePath(),
   });
 
+  recordQuota("deepseek-api", result.modelRemains);
   return result.detail;
 }
 

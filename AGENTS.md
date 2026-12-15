@@ -64,6 +64,13 @@ alias julia=/home/kong/.local/bin/julia
 - Balance drops should increase `spent`; top-ups should update `last_balance` without reducing recorded `spent`.
 - Keep `week` as the ISO state key, e.g. `2026-W27`; use `weekStart` for user-facing dates, e.g. `2026-06-29`.
 
+## macOS 签名与分发
+
+- 本地打包使用当前工作区源码，默认构建非试用版。仅使用 `KongDD Code Signing`（`889212A448F34BC42B2424035BB9485DE4942F52`），弃用 `Mac Helper Local Signing` 和 `K380 Local Code Signing`。
+- 签名前用 `security find-identity -v -p codesigning` 核对指纹。依次签名 `ai-quota-worker`、`AI Quota.app` 和 `.dmg`，无需 Apple Developer ID、公证或再次确认。
+- 用 `codesign --verify --strict` 验证签名，用 `hdiutil verify` 校验镜像。通过后立即将 `.dmg` 复制到 `/mnt/o/Web/`，用 `cmp` 核对副本并报告完整路径。
+- 证书不可用、校验失败或目标目录不可用时停止并报错，不换证或使用临时签名。其他 Mac 首次打开自签应用时可能收到安全提示。
+
 ## Verification
 
 For TypeScript/code changes, run:

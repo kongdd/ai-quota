@@ -1,4 +1,4 @@
-import { env } from "./platform.js";
+import { env, historyWriter } from "./platform.js";
 import { KNOWN_PROVIDERS, isEnabled, loadAuthConfig, loadPiAuthKey, type KnownProvider } from "./auth.js";
 import {
   parseOpencodeGoLongPeriod,
@@ -187,7 +187,11 @@ export async function runQuotaQuery(
   values: QueryValues = {},
   runners: Record<Provider, Runner> = RUNNERS,
 ): Promise<QueryResult[]> {
-  const settled = await Promise.allSettled(providers.map((provider) => runners[provider](values)));
+  const settled = await Promise.allSettled(providers.map(async (provider) => {
+    const items = await runners[provider](values);
+    recordQuota(provider, items, values);
+    return items;
+  }));
   return providers.map((name, index): QueryResult => {
     const result = settled[index]!;
     return result.status === "fulfilled"
@@ -234,6 +238,21 @@ function modelSnapshot(model: ModelRemain, provider: Provider, now: number, valu
     ...(model.boost.weekly !== undefined ? { weekly: model.boost.weekly } : {}),
   };
   return snapshot;
+}
+
+export function recordQuota(provider: Provider, items: ModelRemain[], values: QueryValues = {}): void {
+  const save = historyWriter();
+  if (!save) return;
+
+  try {
+    const now = Date.now();
+    const models = items
+      .filter(m => m.balance || m.interval || m.weekly || m.monthly)
+      .map(m => modelSnapshot(m, provider, now, values));
+    if (models.length) save(provider, now, models);
+  } catch (error) {
+    console.warn(`ai-quota: cannot save ${provider} history: ${String(error)}`);
+  }
 }
 
 export function errorSnapshot(error: unknown): QuotaErrorSnapshot {

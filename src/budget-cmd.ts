@@ -1,14 +1,14 @@
 import "./node-platform.js";
 import process from "node:process";
 import { persistBudgetCaps } from "./balance-ledger.js";
-import { defaultStatePath } from "./provider/deepseek.js";
+import { defaultStatePath, readDeepseekBudget } from "./provider/deepseek.js";
 import { dim } from "./format.js";
 
 export const DEEPSEEK_BUDGET_DEFAULTS = { daily: 7, weekly: 35, monthly: 70 } as const;
 
-export const BUDGET_HELP = `ai-quota budget — persist API usage budget caps (no balance query)
+export const BUDGET_HELP = `ai-quota budget — show or persist API usage budget caps (no balance query)
 
-Usage: ai-quota budget -p <provider> [options]
+Usage: ai-quota budget [-p <provider>] [options]
 
 Examples:
   ai-quota budget -p deepseek-api -w 10 -m 70
@@ -101,11 +101,14 @@ export function handleBudgetSubcommand(args: string[]): void {
   if (provider !== "deepseek-api") {
     budgetDie(`budget: unsupported provider ${provider} (only deepseek-api)`);
   }
-  if (!caps.help && caps.weekly === undefined && caps.monthly === undefined && caps.daily === undefined) {
-    budgetDie("budget: set at least one of -w <weekly>, -m <monthly>, or --budget <daily>");
+  const path = caps.config ?? defaultStatePath();
+  if (caps.weekly === undefined && caps.monthly === undefined && caps.daily === undefined) {
+    if (caps.currency) budgetDie("budget: --currency requires a budget cap");
+    const { dailyBudget, weeklyBudget, monthlyBudget, currency } = readDeepseekBudget({ configPath: path });
+    process.stdout.write(`${provider}: daily ${dailyBudget}, weekly ${weeklyBudget}, monthly ${monthlyBudget} ${currency}\n`);
+    return;
   }
 
-  const path = caps.config ?? defaultStatePath();
   const state = persistBudgetCaps(
     path,
     { weekly: caps.weekly, monthly: caps.monthly, daily: caps.daily, currency: caps.currency },

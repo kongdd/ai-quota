@@ -139,11 +139,7 @@ function quota(usedPercent: number, endTime: number, nowMs: number) {
   };
 }
 
-export async function computeDeepseekUsage(opts: DeepseekComputeOptions): Promise<DeepseekComputeResult> {
-  if (!opts.apiKey) throw new DeepSeekUsageError("API key required: set DEEPSEEK_API_KEY env");
-
-  const now = opts.now ?? new Date();
-  const nowMs = now.getTime();
+export function readDeepseekBudget(opts: Omit<DeepseekComputeOptions, "apiKey">) {
   const statePath = opts.configPath ?? defaultStatePath();
   const savedState = readLedgerState(statePath, {
     provider: "deepseek-api",
@@ -159,6 +155,15 @@ export async function computeDeepseekUsage(opts: DeepseekComputeOptions): Promis
   const dailyBudget = budget(opts.dailyBudget, ["DEEPSEEK_DAILY_BUDGET", "DEEPSEEK_BUDGET"], state.dailyBudget, "--budget");
   const weeklyBudget = budget(opts.weeklyBudget, ["DEEPSEEK_WEEKLY_BUDGET"], state.weeklyBudget, "--weekly-budget");
   const monthlyBudget = budget(opts.monthlyBudget, ["DEEPSEEK_MONTHLY_BUDGET"], state.monthlyBudget, "--monthly-budget");
+  return { statePath, state, currency, dailyBudget, weeklyBudget, monthlyBudget };
+}
+
+export async function computeDeepseekUsage(opts: DeepseekComputeOptions): Promise<DeepseekComputeResult> {
+  if (!opts.apiKey) throw new DeepSeekUsageError("API key required: set DEEPSEEK_API_KEY env");
+
+  const now = opts.now ?? new Date();
+  const nowMs = now.getTime();
+  const { statePath, state, currency, dailyBudget, weeklyBudget, monthlyBudget } = readDeepseekBudget(opts);
   const resetToday = opts.resetToday === true;
 
   const data = await queryBalance(opts.apiKey);
